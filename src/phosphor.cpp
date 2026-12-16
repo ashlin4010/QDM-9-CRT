@@ -1,6 +1,7 @@
 #include "demo.h"
-#if ACTIVE_DEMO == DEMO_WIREFRAME || ACTIVE_DEMO == DEMO_STARFLIGHT || ACTIVE_DEMO == GAME_NOVA
-#if ACTIVE_DEMO == GAME_NOVA
+#define GRAPHICS_GAME (ACTIVE_DEMO == GAME_NOVA || ACTIVE_DEMO == GAME_SELENE)
+#if ACTIVE_DEMO == DEMO_WIREFRAME || ACTIVE_DEMO == DEMO_STARFLIGHT || GRAPHICS_GAME
+#if GRAPHICS_GAME
 #include "snes.h"
 #endif
 #include <avr/pgmspace.h>
@@ -10,8 +11,8 @@
 namespace {
 // One bit per dot, off screen. Pack three scanlines into character codes
 // at the next VSYNC so a partly drawn wireframe never reaches the CRT.
-// NOVA reserves four text rows at each edge for instruments and prompts.
-const uint8_t graphicsRows = ACTIVE_DEMO == GAME_NOVA ? 20 : 24;
+// Games reserve four text rows at each edge for instruments and prompts.
+const uint8_t graphicsRows = GRAPHICS_GAME ? 20 : 24;
 const uint8_t graphicsTop = (TEXT_ROWS - graphicsRows) / 2;
 uint8_t pixels[graphicsRows * 3][10];
 const int8_t wave[256] PROGMEM = {
@@ -74,7 +75,9 @@ void present() {
     }
 }
 
-#if ACTIVE_DEMO == GAME_NOVA
+#if ACTIVE_DEMO == GAME_SELENE
+#include "selene.inc"
+#elif ACTIVE_DEMO == GAME_NOVA
 #include "nova.inc"
 #elif ACTIVE_DEMO == DEMO_STARFLIGHT
 #include "starflight.inc"
@@ -84,12 +87,20 @@ void present() {
 }
 
 void demoFrame() {
-#if ACTIVE_DEMO == GAME_NOVA
+#if GRAPHICS_GAME
     const uint16_t buttons = snes::read();
+#endif
+#if ACTIVE_DEMO == GAME_SELENE
+    // Update the HUD during blanking, using the same state as the pending image.
+    static bool initialised;
+    if (!initialised) { approach(0); initialised = true; }
+    instruments();
 #endif
     present();
     memset(pixels, 0, sizeof pixels);
-#if ACTIVE_DEMO == GAME_NOVA
+#if ACTIVE_DEMO == GAME_SELENE
+    seleneFrame(buttons);
+#elif ACTIVE_DEMO == GAME_NOVA
     novaFrame(buttons);
 #else
     drawScene();

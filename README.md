@@ -14,6 +14,7 @@ Choose a demo by changing `ACTIVE_DEMO` in [src/demo.h](src/demo.h).
 
 | Demo | Source |
 |---|---|
+| `GAME_SELENE` | [Selene lunar lander](src/selene.inc) |
 | `DEMO_RELAY` | [Relay first-person maze](src/relay.cpp) |
 | `GAME_NOVA` | [NOVA arcade game](src/nova.inc) |
 | `DEMO_DROP_LAB` | [Falling blocks](src/drop_lab.cpp) |
@@ -23,6 +24,29 @@ Choose a demo by changing `ACTIVE_DEMO` in [src/demo.h](src/demo.h).
 
 [main.cpp](src/main.cpp) drives the CRT and calls the selected demo.
 The graphical demos share [phosphor.cpp](src/phosphor.cpp) and the graphics tiles in [font.h](src/font.h).
+
+## Selene
+
+Land between the flashing lights at three increasingly narrow sites.
+Press **Start** to fly or **Select** to watch the demonstration pilot.
+Start takes over a demonstration in progress. During manual flight, Start
+pauses or resumes. After touchdown, Start advances or retries the site.
+Select returns to the title screen.
+
+| Control | Action |
+|---|---|
+| Left / Right | Rotate at a fixed speed. Release to hold the current angle. |
+| A | Hold to stop rotation and level the craft. |
+| B | Fire the main engine to brake a fall or climb. |
+| Y | Apply trim thrust. When upright this balances gravity and preserves vertical speed. |
+| L / R | Fire side jets to accelerate left or right relative to the craft. |
+
+Keep both feet over the pad and clear all four **!** warnings before
+touchdown. Drift and sink are measured in 1/256 dot per step, positive
+right and down. Limits are 48 drift, 64 sink, about 10 degrees of tilt
+and 3 spin units (1/1024 turn each) per step. ALT is height above the
+pad, so watch for ridges. Fuel is limited and replenished at each site.
+Gentle landings and unused fuel earn more points.
 
 ## Relay
 

@@ -14,14 +14,15 @@ void demoFrame();
 #define DEMO_CONTROLLER 4
 #define GAME_NOVA       5
 #define DEMO_RELAY      6
+#define GAME_SELENE     7
 
 // Pick one of the demos above.
 #ifndef ACTIVE_DEMO
-#define ACTIVE_DEMO DEMO_RELAY
+#define ACTIVE_DEMO GAME_SELENE
 #endif
 
 #if ACTIVE_DEMO != DEMO_DROP_LAB && ACTIVE_DEMO != DEMO_WIREFRAME && \
     ACTIVE_DEMO != DEMO_STARFLIGHT && ACTIVE_DEMO != DEMO_CONTROLLER && ACTIVE_DEMO != GAME_NOVA && \
-    ACTIVE_DEMO != DEMO_RELAY
+    ACTIVE_DEMO != DEMO_RELAY && ACTIVE_DEMO != GAME_SELENE
 #error "Choose a valid ACTIVE_DEMO in demo.h"
 #endif
