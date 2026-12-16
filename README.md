@@ -14,6 +14,7 @@ Choose a demo by changing `ACTIVE_DEMO` in [src/demo.h](src/demo.h).
 
 | Demo | Source |
 |---|---|
+| `DEMO_RELAY` | [Relay first-person maze](src/relay.cpp) |
 | `GAME_NOVA` | [NOVA arcade game](src/nova.inc) |
 | `DEMO_DROP_LAB` | [Falling blocks](src/drop_lab.cpp) |
 | `DEMO_WIREFRAME` | [Rotating 3D shapes](src/wireframe.inc) |
@@ -22,6 +23,28 @@ Choose a demo by changing `ACTIVE_DEMO` in [src/demo.h](src/demo.h).
 
 [main.cpp](src/main.cpp) drives the CRT and calls the selected demo.
 The graphical demos share [phosphor.cpp](src/phosphor.cpp) and the graphics tiles in [font.h](src/font.h).
+
+## Relay
+
+Restore power to Deck 09. Activate the three panels marked with a bright
+cross, then return to the exit behind your starting position.
+
+| SNES control | Action |
+|---|---|
+| Up / Down | Walk forwards / backwards |
+| Left / Right | Turn |
+| L / R | Strafe |
+| Hold B | Run |
+| A | Open the bulkhead, activate a relay or use the exit |
+| Select | Toggle the station map |
+| Start | Restart the mission |
+
+Face a panel at close range to see its prompt. The map shows relays 1–3,
+powered panels (+), the door (D) and the exit (E).
+
+Relay casts 80 rays per view. Each character combines two 4-pixel-wide
+strips with independent shading. The dither patterns replace the graphics
+tiles only in Relay builds.
 
 ## NOVA
 
