@@ -2,7 +2,7 @@
 
 This repository contains the PCB and software to build a simple TTL video driver using an Arduino Nano.
 
-It also has a Gamepad plug. 
+It also has a Gamepad plug.
 
 ![CRT](docs/crt+case.jpg "CRT")
 
@@ -10,7 +10,7 @@ It also has a Gamepad plug.
 
 ## Building ##
  1. [Install AVR 8-Bit Toolchain](https://www.microchip.com/en-us/tools-resources/develop/microchip-studio/gcc-compilers)
- 2. make && make upload 
+ 2. make && make upload
 
 
 ## PCB BOM ##

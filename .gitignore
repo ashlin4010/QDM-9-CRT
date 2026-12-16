@@ -29,3 +29,5 @@ pcb/*.xml
 pcb/*.csv
 
 build
+/.tools/avr/
+/.tools/avrdude/
