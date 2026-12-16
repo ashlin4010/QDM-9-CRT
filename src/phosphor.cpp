@@ -1,5 +1,8 @@
 #include "demo.h"
-#if ACTIVE_DEMO == DEMO_WIREFRAME || ACTIVE_DEMO == DEMO_STARFLIGHT
+#if ACTIVE_DEMO == DEMO_WIREFRAME || ACTIVE_DEMO == DEMO_STARFLIGHT || ACTIVE_DEMO == GAME_NOVA
+#if ACTIVE_DEMO == GAME_NOVA
+#include "snes.h"
+#endif
 #include <avr/pgmspace.h>
 #include <stdlib.h>
 #include <string.h>
@@ -7,7 +10,10 @@
 namespace {
 // One bit per dot, off screen. Pack three scanlines into character codes
 // at the next VSYNC so a partly drawn wireframe never reaches the CRT.
-uint8_t pixels[72][10];
+// NOVA reserves four text rows at each edge for instruments and prompts.
+const uint8_t graphicsRows = ACTIVE_DEMO == GAME_NOVA ? 20 : 24;
+const uint8_t graphicsTop = (TEXT_ROWS - graphicsRows) / 2;
+uint8_t pixels[graphicsRows * 3][10];
 const int8_t wave[256] PROGMEM = {
     0, 2, 3, 5, 6, 8, 9, 11, 12, 14, 16, 17, 19, 20, 22, 23,
     24, 26, 27, 29, 30, 32, 33, 34, 36, 37, 38, 39, 41, 42, 43, 44,
@@ -31,7 +37,7 @@ int8_t sine(uint8_t a) { return (int8_t)pgm_read_byte(wave + a); }
 int8_t cosine(uint8_t a) { return sine(a + 64); }
 
 void dot(int8_t x, int8_t y) {
-    if ((uint8_t)x < 80 && (uint8_t)y < 72)
+    if ((uint8_t)x < 80 && (uint8_t)y < graphicsRows * 3)
         pixels[y][x >> 3] |= 1 << (x & 7);
 }
 
@@ -52,8 +58,8 @@ void line(Point a, Point b) {
 
 
 void present() {
-    for (uint8_t row = 0; row < 24; ++row) {
-        uint8_t* out = video_memory[row + 2];
+    for (uint8_t row = 0; row < graphicsRows; ++row) {
+        uint8_t* out = video_memory[row + graphicsTop];
         for (uint8_t col = 0; col < 10; ++col) {
             uint8_t a = pixels[3*row][col];
             uint8_t b = pixels[3*row+1][col];
@@ -68,7 +74,9 @@ void present() {
     }
 }
 
-#if ACTIVE_DEMO == DEMO_STARFLIGHT
+#if ACTIVE_DEMO == GAME_NOVA
+#include "nova.inc"
+#elif ACTIVE_DEMO == DEMO_STARFLIGHT
 #include "starflight.inc"
 #elif ACTIVE_DEMO == DEMO_WIREFRAME
 #include "wireframe.inc"
@@ -76,8 +84,15 @@ void present() {
 }
 
 void demoFrame() {
+#if ACTIVE_DEMO == GAME_NOVA
+    const uint16_t buttons = snes::read();
+#endif
     present();
     memset(pixels, 0, sizeof pixels);
+#if ACTIVE_DEMO == GAME_NOVA
+    novaFrame(buttons);
+#else
     drawScene();
+#endif
 }
 #endif

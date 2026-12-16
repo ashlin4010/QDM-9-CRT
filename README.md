@@ -14,6 +14,7 @@ Choose a demo by changing `ACTIVE_DEMO` in [src/demo.h](src/demo.h).
 
 | Demo | Source |
 |---|---|
+| `GAME_NOVA` | [NOVA arcade game](src/nova.inc) |
 | `DEMO_DROP_LAB` | [Falling blocks](src/drop_lab.cpp) |
 | `DEMO_WIREFRAME` | [Rotating 3D shapes](src/wireframe.inc) |
 | `DEMO_STARFLIGHT` | [Space flight](src/starflight.inc) |
@@ -21,6 +22,21 @@ Choose a demo by changing `ACTIVE_DEMO` in [src/demo.h](src/demo.h).
 
 [main.cpp](src/main.cpp) drives the CRT and calls the selected demo.
 The graphical demos share [phosphor.cpp](src/phosphor.cpp) and the graphics tiles in [font.h](src/font.h).
+
+## NOVA
+
+Press **Start** to launch, pause or resume. From the title screen, wait for
+autopilot or press **Select** to watch it immediately. Press **Start** during
+autopilot for a new game. **Select** during play returns to the title.
+
+Steer with the D-pad and hold **B** or **Y** to fire. **A** releases a pulse
+that clears hostile shots and drones, damages the carrier and briefly shields
+your ship. The pulse recharges automatically.
+
+Fly through diamond-shaped rescue pods for 250 points and temporary twin fire.
+Survive Moon Pass and the Swarm, then hit the carrier's centre. Move off the
+dotted line before its beam fires. The high score lasts until reset and only
+counts manual runs.
 
 ## SNES controller
 
