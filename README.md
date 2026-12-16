@@ -8,9 +8,43 @@ It also has a Gamepad plug.
 
 ![PCB](docs/pcb.jpg "PCB")
 
-## Building ##
- 1. [Install AVR 8-Bit Toolchain](https://www.microchip.com/en-us/tools-resources/develop/microchip-studio/gcc-compilers)
- 2. make && make upload
+## Firmware
+
+Choose a demo by changing `ACTIVE_DEMO` in [src/demo.h](src/demo.h).
+
+| Demo | Source |
+|---|---|
+| `DEMO_DROP_LAB` | [Falling blocks](src/drop_lab.cpp) |
+| `DEMO_WIREFRAME` | [Rotating 3D shapes](src/wireframe.inc) |
+| `DEMO_STARFLIGHT` | [Space flight](src/starflight.inc) |
+| `DEMO_CONTROLLER` | [SNES controller test](src/controller_test.cpp) |
+
+[main.cpp](src/main.cpp) drives the CRT and calls the selected demo.
+The graphical demos share [phosphor.cpp](src/phosphor.cpp) and the graphics tiles in [font.h](src/font.h).
+
+## SNES controller
+
+The [controller driver](src/snes.h) uses A0 for data, D13 for latch and D10 for clock.
+Select `DEMO_CONTROLLER` and press each button in turn. Square brackets mark
+held buttons and parentheses mark released buttons seen since reset.
+The counter reaches `12/12` when all twelve inputs have registered.
+An idle or disconnected pad reads `000`.
+
+For game input, call `snes::read()` once at the start of your frame.
+The result is a bitmask, so `buttons & snes::A` tests A even when other buttons are held.
+
+## Building
+
+Install GNU Make and the [AVR 8-bit toolchain](https://www.microchip.com/en-us/tools-resources/develop/microchip-studio/gcc-compilers).
+Run these commands from the repository root.
+
+- `make` builds the firmware in `build/`, including `main.hex` and the assembly listing `main.lss`.
+- `make clean` removes the generated firmware files.
+- `make probe` checks the connected Nano with AVRDUDE without writing flash.
+- `make upload` flashes the selected demo. Override the serial port with e.g. `make upload PORT=COM6`.
+
+Windows builds use the local tools in `.tools/avr/` and `.tools/avrdude/` when present.
+Otherwise the tools must be on your PATH.
 
 
 ## PCB BOM ##

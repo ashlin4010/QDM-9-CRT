@@ -1,29 +1,24 @@
-#ifndef __AVR_ATmega328P__
-#define __AVR_ATmega328P__
-#endif
-
 #include <avr/io.h>
 #include <avr/pgmspace.h>
 #include <string.h>
 #include <avr/interrupt.h>
 
+#include "demo.h"
 #include "font.h"
-#include "nopDelay.h"
+#include "nop_delay.h"
+#include "snes.h"
 
 const int VSYNC_ROWS = 10; // The number of rows to keep the pulse on
 const int SCREEN_END = 306;
 const uint8_t TEXT_ROW_START = 1;
 const uint8_t TEXT_ROW_END = 30;
-const uint8_t TEXT_COLUMNS = 42;
-const uint8_t TEXT_ROWS = 28;
-const uint8_t bitMask = (1 << PB4);  // Bit mask for the pin
+const uint8_t LOAD_MASK = (1 << PB4);  // Parallel load on PB4
 
 int row = 0;
 uint8_t font_row = 0;
 uint8_t character_row = 0;
 
-
-// Store ASCII literals directly. Valid codes are 32..128, including the custom glyph.
+// Codes 32..128 are text and the custom glyph, 129..192 are graphics tiles.
 uint8_t video_memory[TEXT_ROWS][TEXT_COLUMNS];
 
 void setupPins() {
@@ -36,7 +31,6 @@ void setupPins() {
     // Set pins as outputs
     DDRB |= (1 << PB0);  // Vsync
     DDRB |= (1 << PB1);  // Hsync (Timer1 - Port B)
-    DDRB |= (1 << PB2);  // Data (PB2)
     DDRB |= (1 << PB3);  // DOT Clock (Timer2 - Port B)
     DDRB |= (1 << PB4);  // Parallel load (PB4) (74LS165)
 
@@ -71,31 +65,19 @@ void setupTimers() {
     OCR2A = 0; // Set Timer2 Compare Match A Register
 }
 
-void delay(unsigned long iterations) {
-    for (unsigned long i = 0; i < iterations; ++i) {
-        asm volatile("");
-    }
-}
-
 int main()
 {
     memset(video_memory, ' ', sizeof video_memory);
     setupTimers();
     setupPins();
+    snes::begin();
     sei();
 
-    const int rows = TEXT_ROWS;
-    const int cols = TEXT_COLUMNS;
-
-    while (1) {
-        for (unsigned char value = 32; value <= 128; ++value) {
-            delay(40000);
-            for (int row = 0; row < rows; ++row) {
-                for (int col = 0; col < cols; ++col) {
-                    video_memory[row][col] = value;
-                }
-            }
-        }
+    while (true) {
+        // Synchronise the demo with the active-low VSYNC output.
+        loop_until_bit_is_set(PINB, PB0);
+        loop_until_bit_is_clear(PINB, PB0);
+        demoFrame();
     }
 }
 
@@ -139,8 +121,8 @@ ISR(TIMER1_COMPA_vect) {
         // Keep ASCII in video RAM. Bias the integer index, never a pointer before FONT.
         const int scanBase = font_row * GLYPH_COUNT - ' ';
         const uint8_t portState = PORTB;
-        const uint8_t loadLow  = portState & ~bitMask;
-        const uint8_t loadHigh = portState | bitMask;
+        const uint8_t loadLow  = portState & ~LOAD_MASK;
+        const uint8_t loadHigh = portState | LOAD_MASK;
 
         for (char i = 0; i < TEXT_COLUMNS; i++) {
             PORTD = pgm_read_byte(&FONT[scanBase + text_row[i]]);
@@ -149,7 +131,6 @@ ISR(TIMER1_COMPA_vect) {
             // Flash lookup brings the loop to 16 cycles (8 dots) with AVR-G++ 7.3 -Os.
         }
     }
-
 
     // font_row is 9 then we are at the end of the char line
     if (font_row > 8 || row > SCREEN_END) {
