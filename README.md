@@ -10,20 +10,40 @@ It also has a Gamepad plug.
 
 ## Firmware
 
-Choose a demo by changing `ACTIVE_DEMO` in [src/demo.h](src/demo.h).
+The Nano boots into the [arcade menu](src/menu.cpp). Use **Up / Down** to
+highlight a program and **A** or **Start** to launch it. Hold **Start + Select**
+together to return from any program, then release both buttons. The menu
+remembers your selection. Launching a program starts a fresh session.
 
-| Demo | Source |
+| Menu entry | Program |
 |---|---|
-| `GAME_SELENE` | [Selene lunar lander](src/selene.inc) |
-| `DEMO_RELAY` | [Relay first-person maze](src/relay.cpp) |
-| `GAME_NOVA` | [NOVA arcade game](src/nova.inc) |
-| `DEMO_DROP_LAB` | [Falling blocks](src/drop_lab.cpp) |
-| `DEMO_WIREFRAME` | [Rotating 3D shapes](src/wireframe.inc) |
-| `DEMO_STARFLIGHT` | [Space flight](src/starflight.inc) |
-| `DEMO_CONTROLLER` | [SNES controller test](src/controller_test.cpp) |
+| NOVA | [Arcade game](src/nova.inc) |
+| SELENE | [Lunar lander](src/selene.inc) |
+| RELAY | [First-person maze](src/relay.cpp) |
+| DROP LAB | [Falling blocks with autoplay](src/drop_lab.inc) |
+| STARFLIGHT | [Space flight](src/starflight.inc) |
+| WIREFRAME | [Rotating 3D shapes](src/wireframe.inc) |
+| CONTROLLER TEST | [SNES button test](src/controller_test.cpp) |
 
-[main.cpp](src/main.cpp) drives the CRT and calls the selected demo.
-The graphical demos share [phosphor.cpp](src/phosphor.cpp) and the graphics tiles in [font.h](src/font.h).
+[main.cpp](src/main.cpp) drives the CRT. [phosphor.cpp](src/phosphor.cpp)
+shares one block of SRAM between the games, graphics demos and Relay's ray
+buffer. NOVA's high score and Drop Lab's best line count survive menu visits.
+
+## Drop Lab
+
+Drop Lab opens in autoplay. Press **Start** for a fresh manual game and
+**Select** to return to autoplay. **Start + Select** returns to the arcade.
+
+| Control | Action |
+|---|---|
+| Left / Right | Move sideways. Hold to repeat. |
+| A / B | Rotate clockwise / anticlockwise |
+| Down | Soft drop |
+| Up | Drop immediately to the dotted guide and lock |
+| Start | Pause, resume or retry after the stack fills |
+
+Pieces fall faster as you clear rows. The BEST counter tracks the most lines
+cleared in one run, separately for manual play and autoplay.
 
 ## Selene
 
@@ -59,16 +79,20 @@ cross, then return to the exit behind your starting position.
 | Left / Right | Turn |
 | L / R | Strafe |
 | Hold B | Run |
+| X | Start a looping walkthrough from the entrance |
 | A | Open the bulkhead, activate a relay or use the exit |
 | Select | Toggle the station map |
 | Start | Restart the mission |
+
+Press any button during the walkthrough to take over at the current position.
+Start + Select still returns to the arcade menu.
 
 Face a panel at close range to see its prompt. The map shows relays 1–3,
 powered panels (+), the door (D) and the exit (E).
 
 Relay casts 80 rays per view. Each character combines two 4-pixel-wide
-strips with independent shading. The dither patterns replace the graphics
-tiles only in Relay builds.
+strips with independent shading. The shared font includes both the dither patterns and
+the other programs' graphics tiles.
 
 ## NOVA
 
@@ -88,12 +112,12 @@ counts manual runs.
 ## SNES controller
 
 The [controller driver](src/snes.h) uses A0 for data, D13 for latch and D10 for clock.
-Select `DEMO_CONTROLLER` and press each button in turn. Square brackets mark
-held buttons and parentheses mark released buttons seen since reset.
+Select **Controller Test** and press each button in turn. Square brackets mark
+held buttons and parentheses mark released buttons seen since entering the test.
 The counter reaches `12/12` when all twelve inputs have registered.
 An idle or disconnected pad reads `000`.
 
-For game input, call `snes::read()` once at the start of your frame.
+The menu calls `snes::read()` once per update and passes the buttons to the active program.
 The result is a bitmask, so `buttons & snes::A` tests A even when other buttons are held.
 
 ## Building
@@ -104,7 +128,7 @@ Run these commands from the repository root.
 - `make` builds the firmware in `build/`, including `main.hex` and the assembly listing `main.lss`.
 - `make clean` removes the generated firmware files.
 - `make probe` checks the connected Nano with AVRDUDE without writing flash.
-- `make upload` flashes the selected demo. Override the serial port with e.g. `make upload PORT=COM6`.
+- `make upload` flashes the menu and all seven programs. Override the serial port with e.g. `make upload PORT=COM6`.
 
 Windows builds use the local tools in `.tools/avr/` and `.tools/avrdude/` when present.
 Otherwise the tools must be on your PATH.

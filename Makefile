@@ -16,7 +16,7 @@ BAUD = 57600
 # Files
 TARGET = main
 BUILD_DIR = build
-SOURCES = src/main.cpp src/drop_lab.cpp src/phosphor.cpp src/controller_test.cpp src/relay.cpp
+SOURCES = src/main.cpp src/menu.cpp src/phosphor.cpp src/controller_test.cpp src/relay.cpp
 HEADERS = $(wildcard src/*.h src/*.inc)
 OUTPUT = $(BUILD_DIR)/$(TARGET)
 

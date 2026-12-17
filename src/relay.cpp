@@ -1,5 +1,4 @@
 #include "demo.h"
-#if ACTIVE_DEMO == DEMO_RELAY
 #include "snes.h"
 #include <avr/pgmspace.h>
 #include <string.h>
@@ -31,6 +30,8 @@ int16_t px, py;
 uint8_t heading, online;
 bool doorOpen, escaped, mapOpen;
 uint16_t previous;
+bool demo;
+uint8_t action, remaining;
 
 int sine(uint8_t a) {
     uint8_t i = a & 63;
@@ -42,6 +43,34 @@ void reset() {
     px = 96; py = 11*64 + 32;
     heading = online = 0;
     doorOpen = escaped = mapOpen = false;
+    action = remaining = 0;
+}
+
+// Replay pad inputs through normal movement and interaction. A quarter turn
+// takes 16 updates, and running covers one cell in four updates.
+struct Step { uint16_t keys; uint8_t frames; };
+const uint16_t run = snes::Up | snes::B;
+const Step route[] PROGMEM = {
+    {0,8}, {snes::Select,1}, {0,18}, {snes::Select,1},
+    {run,24}, {0,5}, {snes::A,1}, {0,5},  // Bulkhead
+    {run,16}, {0,5}, {snes::A,1}, {0,8},  // Relay 1
+    {snes::Left,16}, {run,40}, {snes::Right,16},
+    {0,5}, {snes::A,1}, {0,8},            // Relay 3
+    {snes::Right,16}, {run,40}, {snes::Right,16}, {run,16},
+    {snes::Right,16}, {run,16}, {snes::Left,16}, {run,8},
+    {snes::Left,16}, {run,4}, {snes::Right,16},
+    {0,5}, {snes::A,1}, {0,8},            // Relay 2
+    {snes::Right,16}, {run,4}, {snes::Right,16}, {run,8},
+    {snes::Right,16}, {run,16}, {snes::Right,16}, {run,24},
+    {0,5}, {snes::A,1}, {0,120}           // Exit and hold the result
+};
+
+uint16_t demoInput() {
+    if (action == sizeof route / sizeof route[0]) reset();
+    if (!remaining) remaining = pgm_read_byte(&route[action].frames);
+    uint16_t keys = pgm_read_word(&route[action].keys);
+    if (!--remaining) ++action;
+    return keys;
 }
 
 char cell(int x, int y) {
@@ -159,16 +188,18 @@ void column(uint8_t* strip, int dx, int dy) {
     }
 }
 
-void view() {
+void view(RayBuffer& rays) {
     int dx = sine(heading+64), dy = sine(heading);
-    uint8_t left[24], right[24];
+
     // Two adjacent rays select the two dithered halves of a single glyph.
     for (int x = 0; x < 40; ++x) {
         int a = 4*x-79;
-        column(left, dx-dy*a/100, dy+dx*a/100);
-        column(right, dx-dy*(a+2)/100, dy+dx*(a+2)/100);
-        for (int r = 0; r < 24; ++r)
-            video_memory[r+2][x] = 129 + 8*left[r] + right[r];
+        column(rays.left, dx-dy*a/100, dy+dx*a/100);
+        column(rays.right, dx-dy*(a+2)/100, dy+dx*(a+2)/100);
+        for (int r = 0; r < 24; ++r) {
+            uint8_t shades = 8*rays.left[r] + rays.right[r];
+            video_memory[r+2][x] = shades ? 192 + shades : ' ';
+        }
     }
 }
 
@@ -198,12 +229,14 @@ void hud(const Hit& target) {
     memset(video_memory[0],' ',40);
     memset(video_memory[27],' ',40);
     label(0,1,PSTR("RELAY  /  09"));
+    if (demo) label(0,8,PSTR("DEMO"));
     static const char compass[][3] PROGMEM = {"E","SE","S","SW","W","NW","N","NE"};
     label(0,17,compass[((heading+16)>>5)&7]);
     label(0,24,PSTR("POWER  [1 2 3]"));
     for (int i = 0; i < 3; ++i) if (online & (1<<i)) video_memory[0][32+i*2] = '+';
     if (mapOpen) return;
-    if (target.distance > 88 || target.tile == '#') label(27,2,PSTR("L/R STRAFE    B RUN    SELECT MAP"));
+    if (demo) label(27,6,PSTR("PRESS A BUTTON TO TAKE OVER"));
+    else if (target.distance > 88 || target.tile == '#') label(27,2,PSTR("L/R STRAFE   B RUN   MAP SEL  X DEMO"));
     else if (target.tile == 'D') label(27,10,PSTR("A  /  OPEN BULKHEAD"));
     else if (target.tile == 'E') {
         if (online == 7) label(27,11,PSTR("A  /  EVACUATE"));
@@ -213,17 +246,25 @@ void hud(const Hit& target) {
 }
 }
 
-void demoFrame() {
-    static bool ready;
-    const uint16_t buttons = snes::read();
+void relayFrame(uint16_t buttons, bool entering, RayBuffer& rays) {
+    if (entering) { previous = 0; demo = false; }
     const uint16_t pressed = buttons & ~previous;
     previous = buttons;
-    if (!ready || (pressed & snes::Start)) { reset(); ready = true; }
+    if (!demo && (pressed & snes::X)) {
+        demo = true;
+        reset();
+    } else if (demo && pressed) {
+        demo = false;
+        mapOpen = false;
+        if (escaped) reset();
+        buttons = 0;
+    } else if (entering || (pressed & snes::Start)) reset();
+    const uint16_t input = demo ? demoInput() : pressed & buttons;
     if (escaped) return;
-    if (pressed & snes::Select) mapOpen = !mapOpen;
-    if (!mapOpen) move(buttons);
+    if (input & snes::Select) mapOpen = !mapOpen;
+    if (!mapOpen) move(demo ? input : buttons);
     Hit target = cast(sine(heading+64),sine(heading));
-    if (!mapOpen && (pressed & snes::A) && target.distance <= 88) {
+    if (!mapOpen && (input & snes::A) && target.distance <= 88) {
         if (target.tile == 'D') doorOpen = true;
         if (relay(target.tile)) online |= 1 << (target.tile-'1');
         if (target.tile == 'E' && online == 7) escaped = true;
@@ -234,8 +275,7 @@ void demoFrame() {
         memset(video_memory,' ',sizeof video_memory);
         label(10,10,PSTR("ALL RELAYS ONLINE"));
         label(13,9,PSTR("EVACUATION COMPLETE"));
-        label(17,10,PSTR("START  /  REPLAY"));
+        label(17,10,demo ? PSTR("DEMO  /  LOOPING") : PSTR("START  /  REPLAY"));
     } else if (mapOpen) map();
-    else view();
+    else view(rays);
 }
-#endif

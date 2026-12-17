@@ -14,12 +14,12 @@
 #define MID_BAND MID_GROUP(0), MID_GROUP(240), MID_GROUP(15), MID_GROUP(255)
 #define TILE_MIDDLE MID_BAND, MID_BAND, MID_BAND, MID_BAND
 #define TILE_BOTTOM FOUR_ROWS(0,0,0,0), FOUR_ROWS(240,240,240,240), FOUR_ROWS(15,15,15,15), FOUR_ROWS(255,255,255,255)
-// Relay uses the 64 graphics slots as two independent 3-bit luminances.
+// Codes 193..255 are Relay shade pairs 1..63. Pair zero is ASCII space.
 // Each phase is a row of a 4x4 ordered dither matrix, darkest to lightest.
-#if ACTIVE_DEMO == DEMO_RELAY
+
 #define SHADES(x,a,b,c,d,e,f,g,h) x|a,x|b,x|c,x|d,x|e,x|f,x|g,x|h
 #define PAIRS(a,b,c,d,e,f,g,h) \
-    SHADES(a<<4,a,b,c,d,e,f,g,h), SHADES(b<<4,a,b,c,d,e,f,g,h), \
+    a<<4|b,a<<4|c,a<<4|d,a<<4|e,a<<4|f,a<<4|g,a<<4|h, SHADES(b<<4,a,b,c,d,e,f,g,h), \
     SHADES(c<<4,a,b,c,d,e,f,g,h), SHADES(d<<4,a,b,c,d,e,f,g,h), \
     SHADES(e<<4,a,b,c,d,e,f,g,h), SHADES(f<<4,a,b,c,d,e,f,g,h), \
     SHADES(g<<4,a,b,c,d,e,f,g,h), SHADES(h<<4,a,b,c,d,e,f,g,h)
@@ -27,11 +27,8 @@
 #define SHADE_1 PAIRS(0,0,4,5,5,5,13,15)
 #define SHADE_2 PAIRS(0,2,10,10,11,15,15,15)
 #define SHADE_3 PAIRS(0,0,0,5,5,5,7,15)
-#define TILE_SCAN(tile, phase) SHADE_##phase
-#else
-#define TILE_SCAN(tile, phase) tile
-#endif
-const int GLYPH_COUNT = 97 + 64;
+#define TILE_SCAN(tile, phase) tile, SHADE_##phase
+const int GLYPH_COUNT = 97 + 64 + 63;
 const uint8_t FONT[10 * GLYPH_COUNT] PROGMEM = {
     // Scanline 0, character codes 32 through 128
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,

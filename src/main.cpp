@@ -18,7 +18,7 @@ int row = 0;
 uint8_t font_row = 0;
 uint8_t character_row = 0;
 
-// Codes 32..128 are text and the custom glyph, 129..192 are graphics tiles.
+// Codes 32..128 are text and the custom glyph, 129..192 are tiles, 193..255 are Relay shades.
 uint8_t video_memory[TEXT_ROWS][TEXT_COLUMNS];
 
 void setupPins() {
@@ -71,7 +71,7 @@ int main()
     setupTimers();
     setupPins();
     snes::begin();
-    sei();
+    sei(); // Enable global interrupts
 
     while (true) {
         // Synchronise the demo with the active-low VSYNC output.
