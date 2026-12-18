@@ -7,7 +7,7 @@ namespace {
 const uint16_t MenuChord = snes::Start | snes::Select;
 const uint8_t Count = uint8_t(App::Menu);
 const char titles[][16] PROGMEM = {
-    "NOVA", "SELENE", "RELAY", "DROP LAB", "NIGHT RUN", "STARFLIGHT", "WIREFRAME", "CONTROLLER TEST"
+    "NOVA", "SELENE", "RELAY", "DROP LAB", "STARFLIGHT"
 };
 static_assert(sizeof titles / sizeof titles[0] == Count, "Missing menu title");
 
@@ -19,10 +19,10 @@ void drawMenu(uint8_t selected) {
     printAt(2, 9, PSTR("Q D M - 9   /   ARCADE"));
     printAt(4, 4, PSTR("--------------------------------"));
     for (uint8_t i = 0; i < Count; ++i) {
-        uint8_t r = 6 + 2*i;
+        uint8_t r = 7 + 3*i;
         video_memory[r][6] = i == selected ? '>' : ' ';
         printAt(r, 9, titles[i]);
-        printAt(r, 29, i < 5 ? PSTR("GAME") : i < 7 ? PSTR("DEMO") : PSTR("TEST"));
+        printAt(r, 29, i < 4 ? PSTR("GAME") : PSTR("DEMO"));
     }
     printAt(21, 4, PSTR("--------------------------------"));
     printAt(23, 5, PSTR("UP / DOWN     A OR START: PLAY"));
@@ -79,8 +79,7 @@ void demoFrame() {
         return;
     }
     if (entering) memset(video_memory, ' ', sizeof video_memory);
-    if (app == App::Controller) controllerFrame(held, entering);
-    else if (app == App::Relay) runRelay(held, entering);
+    if (app == App::Relay) runRelay(held, entering);
     else graphicsFrame(app, held, entering);
     entering = false;
 }

@@ -18,13 +18,13 @@ remembers your selection. Launching a program starts a fresh session.
 | Menu entry | Program |
 |---|---|
 | NOVA | [Arcade game](src/nova.inc) |
-| SELENE | [Lunar lander](src/selene.inc) |
+| SELENE | [Lunar lander](src/selene.inc) and [orbital docking](src/apollo.inc) |
 | RELAY | [First-person maze](src/relay.cpp) |
 | DROP LAB | [Falling blocks with autoplay](src/drop_lab.inc) |
-| NIGHT RUN | [Top-down traffic racer](src/racer.inc) |
 | STARFLIGHT | [Space flight](src/starflight.inc) |
-| WIREFRAME | [Rotating 3D shapes](src/wireframe.inc) |
-| CONTROLLER TEST | [SNES button test](src/controller_test.cpp) |
+
+[Wireframe](src/wireframe.inc), [Night Run](src/racer.inc) and [Controller Test](src/controller_test.cpp)
+remain in the source tree but are excluded from this firmware build.
 
 [main.cpp](src/main.cpp) drives the CRT. [phosphor.cpp](src/phosphor.cpp)
 shares one block of SRAM between the games, graphics demos and Relay's ray
@@ -36,7 +36,7 @@ Set `HORIZONTAL_OFFSET` in [main.cpp](src/main.cpp) and rebuild. The default is
 zero. Use even values from -8 to +20 CPU cycles. Two cycles move the image
 one dot, left for negative values and right for positive values.
 
-## Night Run
+## Night Run (excluded from this build)
 
 Steer with Left and Right. Hold B to accelerate or Down to brake. Avoid
 traffic and the road edges. Start retries after a crash. BEST tracks the
@@ -65,8 +65,10 @@ Fly off the right edge to reach the next site or left to reach the previous
 one. The three sites loop. Crossing preserves momentum, fuel and score.
 Press **Start** to fly or **Select** to watch the demonstration pilot.
 Start takes over a demonstration in progress. During manual flight, Start
-pauses or resumes. After touchdown, Start advances or retries the site.
-Select returns to the title screen.
+pauses or resumes. After a crash, Start retries the current site or docking approach.
+Select returns to the title screen except during docking, when it restarts the approach.
+
+### Landing and launch
 
 | Control | Action |
 |---|---|
@@ -80,8 +82,34 @@ Keep both feet over the pad and clear all four **!** warnings before
 touchdown. Drift and sink are measured in 1/256 dot per step, positive
 right and down. Limits are 48 drift, 64 sink, about 10 degrees of tilt
 and 3 spin units (1/1024 turn each) per step. ALT is height above the
-pad, so watch for ridges. Fuel is limited and replenished at each site.
+pad, so watch for ridges. Crossing a screen boundary does not refill fuel.
 Gentle landings and unused fuel earn more points.
+
+After a soft landing, release **B**, then press and hold it to launch with
+fresh fuel. You can also skip landing and hold **B** to climb straight
+into orbit. Docking begins when the lander's centre crosses the top edge.
+You enter orbit at the same horizontal position with both components of
+velocity intact. Ease off **B** before crossing and use **Down** in orbit
+to slow your climb. **Select** still resets to a gentle docking approach.
+
+### Docking and Earth return
+
+The orbital view shows motion relative to the command module. The lander
+stays upright. Tap the **D-pad** to thrust in any direction, release to
+coast and tap the opposite direction to slow down. **A** and **B** have
+no function in orbit. **Select** restarts the docking approach with full fuel.
+Fly through the bottom of the orbital screen to descend over the same lunar
+site. Your horizontal position, velocity and remaining fuel carry over.
+Gravity and landing controls resume, so use **B** to slow your fall.
+Each burn uses fuel. **Start** retries after a collision or loss of contact.
+
+Move right until OFFSET approaches zero and tap Left to cancel drift. Tap Up to close
+the GAP from below. Keep the lander within two dots of the flashing port,
+with at most 48 units of sideways drift and 64 units of upward speed.
+After docking, the command and service modules fly nose-first towards a
+rotating Earth with moving cloud bands. The command module descends by parachute.
+Press **Start** after splashdown for the next site. The demo flies the
+whole mission and continues automatically.
 
 ## Relay
 
@@ -127,7 +155,7 @@ counts manual runs.
 ## SNES controller
 
 The [controller driver](src/snes.h) uses A0 for data, D13 for latch and D10 for clock.
-Select **Controller Test** and press each button in turn. Square brackets mark
+In builds that include **Controller Test**, press each button in turn. Square brackets mark
 held buttons and parentheses mark released buttons seen since entering the test.
 The counter reaches `12/12` when all twelve inputs have registered.
 An idle or disconnected pad reads `000`.
@@ -143,7 +171,7 @@ Run these commands from the repository root.
 - `make` builds the firmware in `build/`, including `main.hex` and the assembly listing `main.lss`.
 - `make clean` removes the generated firmware files.
 - `make probe` checks the connected Nano with AVRDUDE without writing flash.
-- `make upload` flashes the menu and all eight programs. Override the serial port with e.g. `make upload PORT=COM6`.
+- `make upload` flashes the menu and all five programs. Override the serial port with e.g. `make upload PORT=COM6`.
 
 Windows builds use the local tools in `.tools/avr/` and `.tools/avrdude/` when present.
 Otherwise the tools must be on your PATH.

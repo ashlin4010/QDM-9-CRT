@@ -2,7 +2,9 @@
 // Positive Y is down. One simulation step per rendered frame.
 
 struct Selene : Canvas<20> {
-    enum FlightState { Ready, Flying, Paused, Landed, Crashed };
+    enum FlightState { Ready, Flying, Paused, Landed, Crashed, Returning, Home };
+    enum Stage { Descent, Ascent, Orbit };
+    Stage stage;
     enum Failure { Terrain, TooFast, Sliding, Tilted, Spinning, LostContact };
     FlightState state;
     Failure failure;
@@ -31,6 +33,7 @@ struct Selene : Canvas<20> {
     }
 
     void approach(uint8_t index) {
+        stage = Descent;
         loadSite(index);
         x = (site == 1 ? 65 : 14) * 256;
         y = 10 * 256;
@@ -65,7 +68,7 @@ struct Selene : Canvas<20> {
         for (uint8_t i = 0; i < sizeof probes / sizeof probes[0]; ++i) {
             Point p = local((int8_t)pgm_read_byte(&probes[i][0]),
                             (int8_t)pgm_read_byte(&probes[i][1]));
-            if (p.y < 0) return crash(LostContact);
+            if (p.y < 0) continue;
             if (p.x < 0 || p.x >= 80) continue;
             if (p.y < terrain[p.x]) continue;
             if (abs(p.x-pad) > halfPad) return crash(Terrain);
@@ -78,7 +81,8 @@ struct Selene : Canvas<20> {
             return crash(Terrain);
         if (abs(vx) > MaxDrift) return crash(Sliding);
         if (abs(vy) > MaxSink) return crash(TooFast);
-        points += fuel + 100 + (MaxSink-abs(vy)) + (MaxDrift-abs(vx));
+        if (stage == Descent)
+            points += fuel + 100 + (MaxSink-abs(vy)) + (MaxDrift-abs(vx));
         y = (deck-5)*256;
         angle = spin = jet = flame = clockTick = 0;
         state = Landed;
@@ -120,6 +124,10 @@ struct Selene : Canvas<20> {
                 x += shift;
                 loadSite((site + (left ? 2 : 1)) % 3);
             }
+            if (y < 0 && i == steps) {
+                rendezvous(!automatic);
+                break;
+            }
             contact();
         }
     }
@@ -139,11 +147,15 @@ struct Selene : Canvas<20> {
         return keys;
     }
 
-    void landscape() {
+    void stars() {
         for (int i = 0; i < 32; ++i) {
             int u = (i*37 + site*11)%80, v = (i*i+13*i+site*7)%37;
             if (v < terrain[u]-5) dot(u,v);
         }
+    }
+
+    void landscape() {
+        stars();
         // A crescent above the landing site.
         int cx = site == 1 ? 12 : 67;
         for (int a = 0; a < 128; a += 4) {
@@ -217,7 +229,19 @@ struct Selene : Canvas<20> {
         }
     }
 
+#include "apollo.inc"
+
     void instruments() {
+        if (state == Returning || state == Home) {
+            if (lastPrompt != state) {
+                lastPrompt = state;
+                labelled = false;
+                memset(video_memory, ' ', 4*TEXT_COLUMNS);
+                promptLine(25,7,state == Home ? PSTR("SPLASHDOWN  /  START NEXT") : PSTR("DOCKED  /  EARTH RETURN"));
+                memset(video_memory[27], ' ', TEXT_COLUMNS);
+            }
+            return;
+        }
         if (!labelled) {
             label(0,1,PSTR("SELENE  /  1     FUEL 000     ALT 000"));
             label(2,1,PSTR("DRIFT     SINK      TILT     SPIN"));
@@ -225,36 +249,38 @@ struct Selene : Canvas<20> {
         }
         video_memory[0][12] = '1'+site;
         number(0,23,fuel);
-        number(0,35,limit(altitude(),0,99));
-        int values[] = {vx,vy,angle,spin};
+        number(0,35,limit(stage == Orbit ? (y>>8)-20 : altitude(),0,99));
+        int values[] = {vx,vy,stage == Orbit ? (x>>8)-40 : angle,spin};
         for (int i = 0; i < 4; ++i) {
             int n = values[i];
-            int maxValue = i==0 ? MaxDrift : i==1 ? MaxSink : i==2 ? MaxTilt : MaxSpin;
+            int maxValue = i==0 ? MaxDrift : i==1 ? MaxSink : i==2 ? (stage == Orbit ? 2 : MaxTilt) : MaxSpin;
             int col = i*10+1;
             video_memory[3][col] = n < 0 ? '-' : '+';
-            number(3,col+1,i==2 ? abs(n)*45/128 : abs(n));
+            number(3,col+1,i==2 && stage != Orbit ? abs(n)*45/128 : abs(n));
             video_memory[3][col+5] = abs(n)>maxValue ? '!' : ' ';
         }
 
         // Leave the live prompt rows alone until the displayed message changes.
-        const uint8_t prompt = state | (automatic ? 8 : 0) | (fuel ? 16 : 0);
+        const uint8_t prompt = state | (automatic ? 8 : 0) | (fuel ? 16 : 0) | (stage<<5);
         if (prompt == lastPrompt) return;
         lastPrompt = prompt;
         memset(video_memory[25], ' ', TEXT_COLUMNS);
         memset(video_memory[27], ' ', TEXT_COLUMNS);
+        label(0,31,stage == Orbit ? PSTR("GAP") : PSTR("ALT"));
+        label(2,21,stage == Orbit ? PSTR("OFFSET") : PSTR("TILT  "));
         if (state == Ready) {
             label(25,2,PSTR("START  /  FLY       SELECT  /  DEMO"));
             label(27,3,PSTR("LAND BETWEEN THE FLASHING LIGHTS"));
         } else if (state == Paused) label(25,10,PSTR("PAUSED  /  START"));
         else if (state == Landed) {
-            label(25,2,site==2 ? PSTR("MISSION COMPLETE") : PSTR("SOFT LANDING"));
+            label(25,2,PSTR("SOFT LANDING"));
             label(25,22,PSTR("SCORE"));
             number(25,29,points/1000);
             number(25,32,points%1000);
-            label(27,10,PSTR("START  /  CONTINUE"));
+            label(27,8,PSTR("HOLD B  /  LAUNCH"));
         } else if (state == Crashed) {
             switch (failure) {
-                case Terrain: label(25,12,PSTR("MISSED PAD")); break;
+                case Terrain: label(25,12,stage == Orbit ? PSTR("HULL IMPACT") : PSTR("MISSED PAD")); break;
                 case TooFast: label(25,10,PSTR("HARD LANDING")); break;
                 case Sliding: label(25,10,PSTR("EXCESS DRIFT")); break;
                 case Tilted: label(25,10,PSTR("EXCESS TILT")); break;
@@ -263,6 +289,10 @@ struct Selene : Canvas<20> {
             }
             label(27,10,PSTR("START  /  RETRY"));
         } else if (automatic) label(25,6,PSTR("DEMO  /  START TO TAKE OVER"));
+        else if (stage == Orbit) {
+            label(25,5,PSTR("D-PAD THRUST   SELECT RETRY"));
+            label(27,4,PSTR("DOCK SLOWLY UNDER THE CAPSULE"));
+        } else if (stage == Ascent) label(25,5,PSTR("B  /  CLIMB INTO ORBIT"));
         else {
             label(25,2,PSTR("B BURN   Y TRIM   A LEVEL   L/R JETS"));
             label(27,4,fuel ? PSTR("! = UNSAFE FOR TOUCHDOWN") : PSTR("FUEL EMPTY  /  COASTING"));
@@ -272,30 +302,49 @@ struct Selene : Canvas<20> {
     void seleneFrame(uint16_t buttons) {
         uint16_t pressed = buttons & ~previous;
         previous = buttons;
-        if (pressed & snes::Select) {
+        if ((pressed & snes::Select) && stage == Orbit && state != Returning && state != Home) {
+            automatic = false;
+            rendezvous();
+        } else if (pressed & snes::Select) {
             points = 0;
             automatic = state == Ready;
             approach(0);
             state = automatic ? Flying : Ready;
         } else if (pressed & snes::Start) {
-            if (state == Flying && automatic) automatic = false;
+            if (automatic) automatic = false;
             else if (state == Flying) state = Paused;
             else if (state == Paused) state = Flying;
-            else {
-                automatic = false;
-                if (state == Landed && site == 2) points = 0;
-                approach(state == Landed ? (site+1)%3 : site);
+            else if (state == Crashed && stage == Orbit) rendezvous();
+            else if (state == Ready || state == Crashed || state == Home) {
+                if (state == Home && site == 2) points = 0;
+                approach(state == Home ? (site+1)%3 : site);
                 state = Flying;
             }
         }
-        if (state != Paused && (state != Crashed || clockTick < 32)) ++clockTick;
-        if (state == Flying) integrate(automatic ? pilot() : buttons);
-        else if (state == Landed && automatic && clockTick == 50) {
+        if (state != Paused && state != Home && (state != Crashed || clockTick < 32)) ++clockTick;
+        if (state == Landed && (automatic ? clockTick >= 50 : (pressed & snes::B))) {
+            stage = Ascent;
+            state = Flying;
+            fuel = 450;
+            vx = 0;
+            vy = -64;
+            y -= 256;
+        }
+        if (state == Flying) {
+            if (stage == Orbit) dock(buttons);
+            else integrate(automatic ? (stage == Ascent ? snes::B : pilot()) : buttons);
+        }
+        if (state == Home && automatic) {
             if (site == 2) points = 0;
             approach((site+1)%3);
             state = Flying;
         }
-        landscape();
+        if (state == Returning || state == Home) {
+            earthReturn();
+            return;
+        }
+        if (stage == Orbit) module();
+        else landscape();
         drawLander();
     }
 };

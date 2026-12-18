@@ -6,7 +6,7 @@ const uint8_t TEXT_COLUMNS = 40;
 extern uint8_t video_memory[TEXT_ROWS][TEXT_COLUMNS];
 
 enum class App : uint8_t {
-    Nova, Selene, Relay, DropLab, Racer, Starflight, Wireframe, Controller, Menu
+    Nova, Selene, Relay, DropLab, Starflight, Menu
 };
 
 void demoFrame();
@@ -17,4 +17,3 @@ struct RayBuffer {
 };
 void relayFrame(uint16_t buttons, bool entering, RayBuffer& rays);
 void runRelay(uint16_t buttons, bool entering);
-void controllerFrame(uint16_t buttons, bool entering);
