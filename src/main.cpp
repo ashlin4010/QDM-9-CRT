@@ -81,29 +81,39 @@ int main()
     }
 }
 
+// Positive offsets move right. Keep the 8 MHz dot clock in phase.
+#ifndef HORIZONTAL_OFFSET
+#define HORIZONTAL_OFFSET 26
+#endif
+static_assert(HORIZONTAL_OFFSET >= -8 && HORIZONTAL_OFFSET <= 28 &&
+              HORIZONTAL_OFFSET % 2 == 0, "Use even clock offsets from -8 to 28");
+
 // Align video to Timer1 after HSYNC. Poll every five clocks, then
 // compensate for the 0..4 clocks of overshoot as before.
 static inline __attribute__((always_inline)) void waitForVideo() {
+    // A left shift moves the five-cycle visible-line test before the wait.
+    const int start = 126 + HORIZONTAL_OFFSET + (HORIZONTAL_OFFSET < 0 ? 5 : 0);
     uint8_t tick;
     asm volatile(
         "1: lds %0, %1\n\t"
-        "cpi %0, 126\n\t"
+        "cpi %0, %2\n\t"
         "brlo 1b\n\t"
-        "cpi %0, 127\n\t"
+        "cpi %0, %3\n\t"
         "brlo .+0\n\t"
-        "cpi %0, 128\n\t"
+        "cpi %0, %4\n\t"
         "brlo .+0\n\t"
-        "cpi %0, 129\n\t"
+        "cpi %0, %5\n\t"
         "brlo .+0\n\t"
-        "cpi %0, 130\n\t"
+        "cpi %0, %6\n\t"
         "brlo .+0\n\t"
         : "=&d" (tick)
-        : "n" (_SFR_MEM_ADDR(TCNT1L))
+        : "n" (_SFR_MEM_ADDR(TCNT1L)), "M" (start), "M" (start+1),
+          "M" (start+2), "M" (start+3), "M" (start+4)
         : "cc", "memory");
 }
 
-// Interrupt Service Routine for Timer1 Compare Match A
-ISR(TIMER1_COMPA_vect) {
+// VSYNC only changes in the vertical blanking interval.
+static inline __attribute__((always_inline)) void updateVsync() {
     if (row == 0) {
         PORTB &= ~(1 << PB0); // Start VSYNC (active low)
     }
@@ -112,10 +122,18 @@ ISR(TIMER1_COMPA_vect) {
         PORTB |= (1 << PB0);  // End VSYNC (inactive high)
     }
 
-    waitForVideo();
+}
+
+ISR(TIMER1_COMPA_vect) {
+    // For left shifts, skip VSYNC checks on visible lines to reach Timer1 earlier.
+    if (HORIZONTAL_OFFSET >= 0) {
+        updateVsync();
+        waitForVideo();
+    }
 
     if (character_row > TEXT_ROW_START && character_row < TEXT_ROW_END) {
         const char line = character_row - (TEXT_ROW_START + 1);
+        if (HORIZONTAL_OFFSET < 0) waitForVideo();
         const unsigned char* text_row = *(video_memory + line);
 
         // Keep ASCII in video RAM. Bias the integer index, never a pointer before FONT.
@@ -124,12 +142,16 @@ ISR(TIMER1_COMPA_vect) {
         const uint8_t loadLow  = portState & ~LOAD_MASK;
         const uint8_t loadHigh = portState | LOAD_MASK;
 
-        for (char i = 0; i < TEXT_COLUMNS; i++) {
-            PORTD = pgm_read_byte(&FONT[scanBase + text_row[i]]);
+        for (uint8_t remaining = TEXT_COLUMNS; remaining; --remaining) {
+            // Keep the byte countdown in a register so AVR-GCC emits SUBI/BRNE.
+            asm volatile("" : "+r" (remaining));
+            PORTD = pgm_read_byte(&FONT[scanBase + *text_row++]);
             PORTB = loadLow;
             PORTB = loadHigh;
             // Flash lookup brings the loop to 16 cycles (8 dots) with AVR-G++ 7.3 -Os.
         }
+    } else if (HORIZONTAL_OFFSET < 0) {
+        updateVsync();
     }
 
     // font_row is 9 then we are at the end of the char line

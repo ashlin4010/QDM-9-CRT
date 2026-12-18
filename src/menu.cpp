@@ -7,7 +7,7 @@ namespace {
 const uint16_t MenuChord = snes::Start | snes::Select;
 const uint8_t Count = uint8_t(App::Menu);
 const char titles[][16] PROGMEM = {
-    "NOVA", "SELENE", "RELAY", "DROP LAB", "STARFLIGHT", "WIREFRAME", "CONTROLLER TEST"
+    "NOVA", "SELENE", "RELAY", "DROP LAB", "NIGHT RUN", "STARFLIGHT", "WIREFRAME", "CONTROLLER TEST"
 };
 static_assert(sizeof titles / sizeof titles[0] == Count, "Missing menu title");
 
@@ -22,12 +22,27 @@ void drawMenu(uint8_t selected) {
         uint8_t r = 6 + 2*i;
         video_memory[r][6] = i == selected ? '>' : ' ';
         printAt(r, 9, titles[i]);
-        printAt(r, 29, i < 4 ? PSTR("GAME") : i < 6 ? PSTR("DEMO") : PSTR("TEST"));
+        printAt(r, 29, i < 5 ? PSTR("GAME") : i < 7 ? PSTR("DEMO") : PSTR("TEST"));
     }
-    printAt(20, 4, PSTR("--------------------------------"));
-    printAt(22, 5, PSTR("UP / DOWN     A OR START: PLAY"));
+    printAt(21, 4, PSTR("--------------------------------"));
+    printAt(23, 5, PSTR("UP / DOWN     A OR START: PLAY"));
     printAt(25, 8, PSTR("START + SELECT: RETURN"));
 }
+}
+
+// The raster reads live memory. Write each cell's final value just once.
+void promptLine(uint8_t row, uint8_t col, const char* flashText) {
+    for (uint8_t x = 0; x < TEXT_COLUMNS; ++x) {
+        char c = ' ';
+        if (x >= col && flashText) {
+            c = pgm_read_byte(flashText++);
+            if (!c) {
+                flashText = nullptr;
+                c = ' ';
+            }
+        }
+        video_memory[row][x] = c;
+    }
 }
 
 void demoFrame() {

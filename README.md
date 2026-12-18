@@ -21,6 +21,7 @@ remembers your selection. Launching a program starts a fresh session.
 | SELENE | [Lunar lander](src/selene.inc) |
 | RELAY | [First-person maze](src/relay.cpp) |
 | DROP LAB | [Falling blocks with autoplay](src/drop_lab.inc) |
+| NIGHT RUN | [Top-down traffic racer](src/racer.inc) |
 | STARFLIGHT | [Space flight](src/starflight.inc) |
 | WIREFRAME | [Rotating 3D shapes](src/wireframe.inc) |
 | CONTROLLER TEST | [SNES button test](src/controller_test.cpp) |
@@ -28,6 +29,18 @@ remembers your selection. Launching a program starts a fresh session.
 [main.cpp](src/main.cpp) drives the CRT. [phosphor.cpp](src/phosphor.cpp)
 shares one block of SRAM between the games, graphics demos and Relay's ray
 buffer. NOVA's high score and Drop Lab's best line count survive menu visits.
+
+## Horizontal centring
+
+Set `HORIZONTAL_OFFSET` in [main.cpp](src/main.cpp) and rebuild. The default is
+zero. Use even values from -8 to +20 CPU cycles. Two cycles move the image
+one dot, left for negative values and right for positive values.
+
+## Night Run
+
+Steer with Left and Right. Hold B to accelerate or Down to brake. Avoid
+traffic and the road edges. Start retries after a crash. BEST tracks the
+longest run until you return to the menu.
 
 ## Drop Lab
 
@@ -128,7 +141,7 @@ Run these commands from the repository root.
 - `make` builds the firmware in `build/`, including `main.hex` and the assembly listing `main.lss`.
 - `make clean` removes the generated firmware files.
 - `make probe` checks the connected Nano with AVRDUDE without writing flash.
-- `make upload` flashes the menu and all seven programs. Override the serial port with e.g. `make upload PORT=COM6`.
+- `make upload` flashes the menu and all eight programs. Override the serial port with e.g. `make upload PORT=COM6`.
 
 Windows builds use the local tools in `.tools/avr/` and `.tools/avrdude/` when present.
 Otherwise the tools must be on your PATH.

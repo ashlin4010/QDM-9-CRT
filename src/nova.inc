@@ -17,7 +17,7 @@ uint16_t record; // Survives trips to the menu.
 struct Nova : Canvas<20> {
     enum Mode { Title, Flight, Victory, Lost };
     Mode mode;
-    bool autopilot, paused;
+    bool autopilot, paused, newFlight;
     uint16_t previous, score;
     uint8_t tick, sector, hull, shield, cooldown, pulse, reloadTime;
     uint8_t age, spawned, bossHP, beamY, flash;
@@ -49,13 +49,6 @@ struct Nova : Canvas<20> {
         }
     }
 
-    void clearHud() {
-        for (uint8_t i = 0; i < graphicsTop; ++i) {
-            memset(video_memory[i], ' ', TEXT_COLUMNS);
-            memset(video_memory[TEXT_ROWS-1-i], ' ', TEXT_COLUMNS);
-        }
-    }
-
     void background() {
         for (uint8_t i = 0; i < 34; ++i) {
             uint8_t x = (i*53 - (tick >> (i&1))) & 127;
@@ -80,10 +73,12 @@ struct Nova : Canvas<20> {
     }
 
     void titleScreen() {
-        clearHud();
-        textAt(1, 9, PSTR("Q D M  -  9    /    01"));
-        textAt(25, 8, PSTR("START  /  LAUNCH MISSION"));
-        textAt(27, 10, PSTR("SELECT  /  AUTOPILOT"));
+        if (tick == 1) {
+            promptLine(1, 9, PSTR("Q D M  -  9    /    01"));
+            memset(video_memory[3], ' ', TEXT_COLUMNS);
+            promptLine(25, 8, PSTR("START  /  LAUNCH MISSION"));
+            promptLine(27, 10, PSTR("SELECT  /  AUTOPILOT"));
+        }
         for (uint8_t n = 0; n < 4; ++n)
             for (uint8_t r = 0; r < 7; ++r) {
                 uint8_t bits = pgm_read_byte(&logo[n][r]);
@@ -117,6 +112,7 @@ struct Nova : Canvas<20> {
     }
 
     void launch(bool automatic) {
+        newFlight = true;
         mode = Flight;
         autopilot = automatic;
         paused = false;
@@ -350,34 +346,37 @@ struct Nova : Canvas<20> {
     }
 
     void instruments() {
-        clearHud();
-        textAt(1,1,PSTR("HULL"));
+        if (newFlight) {
+            newFlight = false;
+            promptLine(1,1,PSTR("HULL         SCORE         HI"));
+            promptLine(3,1,PSTR("PULSE"));
+        }
         for (uint8_t i = 0; i < 5; ++i) video_memory[1][6+i] = i < hull ? '#' : '.';
-        textAt(1,14,PSTR("SCORE"));
         digits(20,score);
-        textAt(1,28,PSTR("HI"));
         digits(31,record);
-        textAt(3,1,PSTR("PULSE"));
         for (int i = 0; i < 8; ++i)
             video_memory[3][7+i] = cooldown <= (7-i)*12 ? '=' : '.';
         if (sector == 1) textAt(3,22,PSTR("01 / MOON PASS"));
         if (sector == 2) textAt(3,22,PSTR("02 / THE SWARM"));
         if (sector == 3) {
-            textAt(3,18,PSTR("CARRIER"));
+            textAt(3,18,PSTR("CARRIER  "));
             for (int i = 0; i < 11; ++i) video_memory[3][27+i] = bossHP > i*3 ? '#' : '.';
         }
-        if (paused) textAt(25,10,PSTR("PAUSED  /  START"));
-        else if (mode == Victory || mode == Lost) {
-            if (mode == Victory) textAt(25,9,PSTR("CARRIER DOWN  /  CLEAR"));
-            else textAt(25,11,PSTR("SIGNAL LOST"));
-            textAt(27,10,PSTR("START  /  RETRY"));
+        if (paused) {
+            promptLine(25,10,PSTR("PAUSED  /  START"));
+            promptLine(27,0,nullptr);
+        } else if (mode == Victory || mode == Lost) {
+            if (mode == Victory) promptLine(25,9,PSTR("CARRIER DOWN  /  CLEAR"));
+            else promptLine(25,11,PSTR("SIGNAL LOST"));
+            promptLine(27,10,PSTR("START  /  RETRY"));
         } else {
-            if (autopilot) textAt(25,5,PSTR("DEMO   /   PRESS START TO FLY"));
-            else textAt(25,3,PSTR("B  FIRE     A  PULSE     START  II"));
+            if (autopilot) promptLine(25,5,PSTR("DEMO   /   PRESS START TO FLY"));
+            else promptLine(25,3,PSTR("B  FIRE     A  PULSE     START  II"));
             if (sector == 3 && age%80 >= 54 && age%80 < 68)
-                textAt(27,10,PSTR("!  BEAM LOCK  !"));
-            else if (pod.x) textAt(27,6,PSTR("RESCUE  +  FOR TWIN FIRE"));
-            else if (twin) textAt(27,11,PSTR("TWIN FIRE ONLINE"));
+                promptLine(27,10,PSTR("!  BEAM LOCK  !"));
+            else if (pod.x) promptLine(27,6,PSTR("RESCUE  +  FOR TWIN FIRE"));
+            else if (twin) promptLine(27,11,PSTR("TWIN FIRE ONLINE"));
+            else promptLine(27,0,nullptr);
         }
     }
 

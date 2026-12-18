@@ -226,23 +226,21 @@ void map() {
 }
 
 void hud(const Hit& target) {
-    memset(video_memory[0],' ',40);
-    memset(video_memory[27],' ',40);
-    label(0,1,PSTR("RELAY  /  09"));
-    if (demo) label(0,8,PSTR("DEMO"));
-    static const char compass[][3] PROGMEM = {"E","SE","S","SW","W","NW","N","NE"};
+    label(0,1,demo ? PSTR("RELAY  DEMO ") : PSTR("RELAY  /  09"));
+    static const char compass[][3] PROGMEM = {"E ","SE","S ","SW","W ","NW","N ","NE"};
     label(0,17,compass[((heading+16)>>5)&7]);
-    label(0,24,PSTR("POWER  [1 2 3]"));
-    for (int i = 0; i < 3; ++i) if (online & (1<<i)) video_memory[0][32+i*2] = '+';
+    label(0,24,PSTR("POWER  ["));
+    for (int i = 0; i < 3; ++i) video_memory[0][32+i*2] = online & (1<<i) ? '+' : '1'+i;
+    video_memory[0][37] = ']';
     if (mapOpen) return;
-    if (demo) label(27,6,PSTR("PRESS A BUTTON TO TAKE OVER"));
-    else if (target.distance > 88 || target.tile == '#') label(27,2,PSTR("L/R STRAFE   B RUN   MAP SEL  X DEMO"));
-    else if (target.tile == 'D') label(27,10,PSTR("A  /  OPEN BULKHEAD"));
+    if (demo) promptLine(27,6,PSTR("PRESS A BUTTON TO TAKE OVER"));
+    else if (target.distance > 88 || target.tile == '#') promptLine(27,2,PSTR("L/R STRAFE   B RUN   MAP SEL  X DEMO"));
+    else if (target.tile == 'D') promptLine(27,10,PSTR("A  /  OPEN BULKHEAD"));
     else if (target.tile == 'E') {
-        if (online == 7) label(27,11,PSTR("A  /  EVACUATE"));
-        else label(27,6,PSTR("EXIT LOCKED  /  POWER 3 RELAYS"));
-    } else if (powered(target.tile)) label(27,12,PSTR("RELAY ONLINE"));
-    else label(27,9,PSTR("A  /  ACTIVATE RELAY"));
+        if (online == 7) promptLine(27,11,PSTR("A  /  EVACUATE"));
+        else promptLine(27,6,PSTR("EXIT LOCKED  /  POWER 3 RELAYS"));
+    } else if (powered(target.tile)) promptLine(27,12,PSTR("RELAY ONLINE"));
+    else promptLine(27,9,PSTR("A  /  ACTIVATE RELAY"));
 }
 }
 
@@ -276,6 +274,11 @@ void relayFrame(uint16_t buttons, bool entering, RayBuffer& rays) {
         label(10,10,PSTR("ALL RELAYS ONLINE"));
         label(13,9,PSTR("EVACUATION COMPLETE"));
         label(17,10,demo ? PSTR("DEMO  /  LOOPING") : PSTR("START  /  REPLAY"));
-    } else if (mapOpen) map();
-    else view(rays);
+    } else if (mapOpen) {
+        // Movement and interactions are suspended while the map is open.
+        if (input & snes::Select) {
+            memset(video_memory[27], ' ', TEXT_COLUMNS);
+            map();
+        }
+    } else view(rays);
 }

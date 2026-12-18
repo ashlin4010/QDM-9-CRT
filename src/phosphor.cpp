@@ -91,6 +91,7 @@ struct Canvas {
 #include "starflight.inc"
 #include "wireframe.inc"
 #include "drop_lab.inc"
+#include "racer.inc"
 
 // Only one application runs at a time. All members are trivially destructible.
 union Workspace {
@@ -99,6 +100,7 @@ union Workspace {
     Wireframe wireframe;
     Starflight starflight;
     DropLab dropLab;
+    Racer racer;
     RayBuffer rays;
 } game;
 static_assert(sizeof(Workspace) <= 728, "Game exceeds the Nano RAM budget");
@@ -112,6 +114,10 @@ void runRelay(uint16_t buttons, bool entering) {
 
 void graphicsFrame(App app, uint16_t buttons, bool entering) {
     switch (app) {
+    case App::Racer:
+        if (entering) new (&game.racer) Racer();
+        game.racer.frame(buttons);
+        break;
     case App::Nova:
         if (entering) new (&game.nova) Nova();
         game.nova.prepare();

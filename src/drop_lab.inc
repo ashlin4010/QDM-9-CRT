@@ -120,10 +120,8 @@ struct DropLab {
 
     void preview() {
         for (int i = 0; i < 3; ++i) {
-            label(30, 9 - i, PSTR("      "));
-            for (int j = 0; j < nextPiece.w; ++j)
-                if (nextPiece.bits[i] & (1 << j))
-                    label(30 + 2 * j, 9 - i, PSTR("[]"));
+            for (int j = 0; j < 3; ++j)
+                label(30 + 2 * j, 9 - i, nextPiece.bits[i] & (1 << j) ? PSTR("[]") : PSTR("  "));
         }
     }
 
