@@ -61,6 +61,8 @@ cleared in one run, separately for manual play and autoplay.
 ## Selene
 
 Land between the flashing lights at three increasingly narrow sites.
+Fly off the right edge to reach the next site or left to reach the previous
+one. The three sites loop. Crossing preserves momentum, fuel and score.
 Press **Start** to fly or **Select** to watch the demonstration pilot.
 Start takes over a demonstration in progress. During manual flight, Start
 pauses or resumes. After touchdown, Start advances or retries the site.

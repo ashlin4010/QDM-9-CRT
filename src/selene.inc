@@ -17,23 +17,27 @@ struct Selene : Canvas<20> {
     int altitude() { return deck - 5 - (y >> 8); }
     int limit(int n, int lo, int hi) { return n < lo ? lo : n > hi ? hi : n; }
 
-    void approach(uint8_t index) {
+    void loadSite(uint8_t index) {
         site = index;
         pad = site == 1 ? 21 : site == 2 ? 60 : 50;
         halfPad = 11 - 2*site;
         deck = 52 - 3*site;
-        x = (site == 1 ? 65 : 14) * 256;
-        y = 10 * 256;
-        vx = site == 1 ? -92 : 76;
-        vy = 0;
-        angle = spin = jet = flame = clockTick = 0;
-        fuel = 520 - 50*site;
         for (int i = 0; i < 80; ++i) {
             int d = abs(i-pad) - halfPad;
             int ridge = 45 + (sine(i*5+site*73)>>3) + (sine(i*17)>>4) + (sine(i*41)>>5);
             // Blend into the level pad without hiding its edges in a cliff.
             terrain[i] = d <= 0 ? deck : limit(ridge, deck-2*d, deck+d);
         }
+    }
+
+    void approach(uint8_t index) {
+        loadSite(index);
+        x = (site == 1 ? 65 : 14) * 256;
+        y = 10 * 256;
+        vx = site == 1 ? -92 : 76;
+        vy = 0;
+        angle = spin = jet = flame = clockTick = 0;
+        fuel = 520 - 50*site;
     }
 
     Point local(int u, int v) {
@@ -61,7 +65,8 @@ struct Selene : Canvas<20> {
         for (uint8_t i = 0; i < sizeof probes / sizeof probes[0]; ++i) {
             Point p = local((int8_t)pgm_read_byte(&probes[i][0]),
                             (int8_t)pgm_read_byte(&probes[i][1]));
-            if (p.x < 0 || p.x >= 80 || p.y < 0) return crash(LostContact);
+            if (p.y < 0) return crash(LostContact);
+            if (p.x < 0 || p.x >= 80) continue;
             if (p.y < terrain[p.x]) continue;
             if (abs(p.x-pad) > halfPad) return crash(Terrain);
             touched = true;
@@ -107,6 +112,14 @@ struct Selene : Canvas<20> {
         for (int i = 1; i <= steps && state == Flying; ++i) {
             x = lastX + vx*i/steps;
             y = lastY + vy*i/steps;
+            // Switch when the centre crosses. Shift the substep origin too.
+            if (x < 0 || x >= 80*256) {
+                bool left = x < 0;
+                int shift = left ? 80*256 : -80*256;
+                lastX += shift;
+                x += shift;
+                loadSite((site + (left ? 2 : 1)) % 3);
+            }
             contact();
         }
     }
